@@ -5,12 +5,11 @@ import com.mojang.blaze3d.buffers.GpuBufferSlice;
 import com.mojang.blaze3d.pipeline.BlendFunction;
 import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.mojang.blaze3d.pipeline.RenderTarget;
+import com.mojang.blaze3d.platform.DepthTestFunction;
 import com.mojang.blaze3d.systems.RenderPass;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.textures.GpuTextureView;
 import com.mojang.blaze3d.vertex.*;
-import net.irisshaders.iris.api.v0.IrisApi;
-import net.irisshaders.iris.api.v0.IrisProgram;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.DynamicUniforms;
 import net.minecraft.client.renderer.RenderPipelines;
@@ -22,7 +21,6 @@ import org.joml.Matrix4f;
 import org.joml.Matrix4fStack;
 import org.joml.Vector3f;
 import org.joml.Vector4f;
-import org.lwjgl.opengl.GL11;
 import pro.mikey.xray.XRay;
 
 import java.io.Closeable;
@@ -30,7 +28,6 @@ import java.util.*;
 
 public class OutlineRender {
 
-	private static final RenderSystem.AutoStorageIndexBuffer indices = RenderSystem.getSequentialBuffer(VertexFormat.Mode.LINES);
 	private static final Map<ChunkPos, VBOHolder> vertexBuffers = new HashMap<>();
 
 	private static final Set<ChunkPos> chunksToRefresh = Collections.synchronizedSet(new HashSet<>());
@@ -42,6 +39,8 @@ public class OutlineRender {
             .withBlend(BlendFunction.TRANSLUCENT)
             .withCull(false)
             .withVertexFormat(DefaultVertexFormat.POSITION_COLOR_NORMAL, VertexFormat.Mode.LINES)
+            .withDepthTestFunction(DepthTestFunction.NO_DEPTH_TEST)
+            .withDepthWrite(false)
             .build();
 
 	public static void renderBlocks(PoseStack poseStack) {
@@ -119,36 +118,36 @@ public class OutlineRender {
 			Vec3 playerPos = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition().reverse();
 
 			RenderTarget renderTarget = Minecraft.getInstance().getMainRenderTarget();
-			if (renderTarget.getColorTexture() == null) {
-				return;
-			}
 
 			Matrix4fStack matrix4fStack = RenderSystem.getModelViewStack();
-			GpuTextureView colorTextureView = Minecraft.getInstance().getMainRenderTarget().getColorTextureView();
-			GpuTextureView depthTextureView = Minecraft.getInstance().getMainRenderTarget().getDepthTextureView();
+			GpuTextureView colorTextureView = RenderSystem.outputColorTextureOverride != null
+					? RenderSystem.outputColorTextureOverride
+					: renderTarget.getColorTextureView();
+			GpuTextureView depthTextureView = renderTarget.useDepth
+					? (RenderSystem.outputDepthTextureOverride != null ? RenderSystem.outputDepthTextureOverride : renderTarget.getDepthTextureView())
+					: null;
+
+			if (colorTextureView == null) {
+				return;
+			}
 
 			matrix4fStack.pushMatrix();
 			matrix4fStack.translate((float) playerPos.x(), (float) playerPos.y(), (float) playerPos.z());
 			GpuBufferSlice[] gpubufferslice = RenderSystem.getDynamicUniforms().writeTransforms(new DynamicUniforms.Transform(RenderSystem.getModelViewMatrix(), new Vector4f(1.0F, 1.0F, 1.0F, 1.0F), new Vector3f(), new Matrix4f(), 2.0F));
 			matrix4fStack.popMatrix();
 
+			RenderSystem.AutoStorageIndexBuffer indices = RenderSystem.getSequentialBuffer(VertexFormat.Mode.LINES);
 			GpuBuffer gpuBuffer = indices.getBuffer(holder.indexCount);
 			try (RenderPass renderPass = RenderSystem.getDevice()
 					.createCommandEncoder()
 					.createRenderPass(() -> "xray", colorTextureView, OptionalInt.empty(), depthTextureView, OptionalDouble.empty())) {
-
-                GL11.glDisable(GL11.GL_DEPTH_TEST);
 
 				renderPass.setPipeline(LINES_NO_DEPTH);
 				RenderSystem.bindDefaultUniforms(renderPass);
 				renderPass.setVertexBuffer(0, holder.vertexBuffer);
 				renderPass.setIndexBuffer(gpuBuffer, indices.type());
 				renderPass.setUniform("DynamicTransforms", gpubufferslice[0]);
-				renderPass.setPipeline(LINES_NO_DEPTH);
 				renderPass.drawIndexed(0, 0, holder.indexCount, 1);
-
-                // Re-enable depth test after drawing
-                GL11.glEnable(GL11.GL_DEPTH_TEST);
 			}
 		}
 	}

@@ -48,8 +48,10 @@ public class XRayNeoForge {
 	}
 
 	public void onClientSetup(FMLClientSetupEvent event) {
-
-		ClientController.onSetup();
+		event.enqueueWork(() -> {
+			ClientController.onSetup();
+			XRay.XPLAT.initializeIrisCompat();
+		});
 	}
 
 	public void registerKeyBinding(RegisterKeyMappingsEvent event) {

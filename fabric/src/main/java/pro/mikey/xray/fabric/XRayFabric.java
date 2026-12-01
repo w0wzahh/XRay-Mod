@@ -25,7 +25,10 @@ public class XRayFabric implements ClientModInitializer {
         KeyBindingHelper.registerKeyBinding(XRay.TOGGLE_KEY);
 
         ClientTickEvents.END_CLIENT_TICK.register(this::clientTickEvent);
-        ClientLifecycleEvents.CLIENT_STARTED.register((mc) -> ClientController.onSetup());
+        ClientLifecycleEvents.CLIENT_STARTED.register((mc) -> {
+            ClientController.onSetup();
+            XRay.XPLAT.initializeIrisCompat();
+        });
         // TODO: Fixme
 //        WorldRenderEvents.LAST.register((context) -> OutlineRender.renderBlocks(context.matrixStack()));
 

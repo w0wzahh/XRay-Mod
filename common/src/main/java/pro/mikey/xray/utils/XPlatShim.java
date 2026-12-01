@@ -12,4 +12,10 @@ public interface XPlatShim {
     Supplier<Path> configPath();
 
     boolean isModLoaded(String modId);
+
+    default void initializeIrisCompat() {
+        if (isModLoaded("iris")) {
+            pro.mikey.xray.compatability.IrisCompat.init();
+        }
+    }
 }
