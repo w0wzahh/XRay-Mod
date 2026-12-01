@@ -50,7 +50,9 @@ public class XRayNeoForge {
 	public void onClientSetup(FMLClientSetupEvent event) {
 		event.enqueueWork(() -> {
 			ClientController.onSetup();
-			XRay.XPLAT.initializeIrisCompat();
+			if (XRay.XPLAT.isModLoaded("iris")) {
+				pro.mikey.xray.compatability.IrisCompat.init();
+			}
 		});
 	}
 

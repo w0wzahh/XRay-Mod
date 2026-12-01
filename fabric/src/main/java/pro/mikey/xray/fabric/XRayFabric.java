@@ -27,7 +27,9 @@ public class XRayFabric implements ClientModInitializer {
         ClientTickEvents.END_CLIENT_TICK.register(this::clientTickEvent);
         ClientLifecycleEvents.CLIENT_STARTED.register((mc) -> {
             ClientController.onSetup();
-            XRay.XPLAT.initializeIrisCompat();
+            if (XRay.XPLAT.isModLoaded("iris")) {
+                pro.mikey.xray.compatability.IrisCompat.init();
+            }
         });
         // TODO: Fixme
 //        WorldRenderEvents.LAST.register((context) -> OutlineRender.renderBlocks(context.matrixStack()));
